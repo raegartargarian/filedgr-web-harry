@@ -1,29 +1,33 @@
 // src/containers/global/Web3AuthProvider.tsx
-import JSONFile from "@/json/ledger.json";
-import { getClientIdForEnv } from "@/shared/utils/envHelper";
-import { AuthAdapter } from "@web3auth/auth-adapter";
+//
+// The Web3Auth (v10) session lifecycle — init, async rehydration on refresh,
+// user normalization, login/logout — lives in @filedgr/web-core/auth. This file
+// keeps the core provider wiring (the env/chain configuration comes from
+// ./web3authOptions via `buildOptions`) and a thin layer that surfaces login/logout
+// errors to the UI, as the previous local provider did.
 import {
-  CHAIN_NAMESPACES,
-  IAdapter,
-  IProvider,
-  WEB3AUTH_NETWORK,
-} from "@web3auth/base";
-import { getDefaultExternalAdapters } from "@web3auth/default-evm-adapter";
-import { EthereumPrivateKeyProvider } from "@web3auth/ethereum-provider";
-import { Web3Auth, Web3AuthOptions } from "@web3auth/modal";
-import { createContext, useContext, useEffect, useState } from "react";
-import { GlobalState } from "./types";
+  Web3AuthProvider as CoreWeb3AuthProvider,
+  useWeb3Auth as useCoreWeb3Auth,
+  type Web3AuthContextType as CoreWeb3AuthContextType,
+} from "@filedgr/web-core/auth";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import { buildWeb3AuthOptions } from "./web3authOptions";
 
-interface Web3AuthContextType {
-  web3auth: Web3Auth | null;
-  provider: IProvider | null;
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  user: any;
-  login: () => Promise<void>;
-  logout: () => Promise<void>;
+export interface Web3AuthContextType extends CoreWeb3AuthContextType {
   error: string | null;
 }
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+// Stable reference: the core provider lists `buildOptions` in its init deps.
+const buildOptions = () => buildWeb3AuthOptions();
 
 const Web3AuthContext = createContext<Web3AuthContextType | null>(null);
 
@@ -31,165 +35,71 @@ export const useWeb3Auth = () => {
   return useContext(Web3AuthContext);
 };
 
-export const Web3AuthProvider = ({
-  children,
-}: {
-  children: React.ReactNode;
-}) => {
-  const [web3auth, setWeb3auth] = useState<Web3Auth | null>(null);
-  const [provider, setProvider] = useState<IProvider | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<any>(null);
+// Adds the `error` state the UI shows and keeps login/logout from rejecting,
+// matching the behavior of the pre-web-core provider.
+const Web3AuthErrorLayer = ({ children }: { children: React.ReactNode }) => {
+  const core = useCoreWeb3Auth();
   const [error, setError] = useState<string | null>(null);
+  const coreLogin = core?.login;
+  const coreLogout = core?.logout;
 
-  const twinData = JSONFile as GlobalState["data"];
-  const clientId = getClientIdForEnv(twinData?.env);
-
-  useEffect(() => {
-    const init = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        // const whiteListSignature = await whiteListDomain({
-        //   nft_id: twinData?.vault.nftId ?? "",
-        //   ledger: twinData?.vault.ledger ?? "POLYGON_ZKEVM",
-        // });
-        const origin = window.location.origin;
-        // remove any ending / or # from the origin
-        // const correctedOrigin = origin.replace(/\/$|#$/g, "");
-        // const originData = {
-        //   [correctedOrigin]: whiteListSignature.signature,
-        // };
-        // if (!originData) {
-        //   throw new Error("Failed to get origin signature");
-        // }
-        const chainConfig = {
-          chainNamespace: CHAIN_NAMESPACES.EIP155,
-          chainId:
-            twinData?.env === "MAINNET"
-              ? "0x89" // hex of 137, mainnet
-              : "0x13882", // hex of 80002, polygon testnet
-          rpcTarget:
-            twinData?.env === "MAINNET"
-              ? "https://patient-attentive-moon.matic.quiknode.pro/e421f30bfdbed3036e4168567a9b21afabd9d77b/"
-              : "https://withered-hidden-meme.matic-amoy.quiknode.pro/2573d0529c060b351ab3e634c4a1d5c1b1640081/",
-          displayName:
-            twinData?.env === "MAINNET" ? "Polygon" : "Polygon Amoy Testnet",
-          blockExplorerUrl: "https://amoy.polygonscan.com/",
-          ticker: "POL",
-          tickerName: "Polygon Ecosystem Token",
-        };
-
-        const privateKeyProvider = new EthereumPrivateKeyProvider({
-          config: { chainConfig },
-        });
-
-        const web3AuthOptions: Web3AuthOptions = {
-          clientId,
-          web3AuthNetwork:
-            twinData?.env === "MAINNET"
-              ? WEB3AUTH_NETWORK.SAPPHIRE_MAINNET
-              : WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
-          privateKeyProvider,
-        };
-
-        const web3auth = new Web3Auth(web3AuthOptions);
-        const adapters = await getDefaultExternalAdapters({
-          options: web3AuthOptions,
-        });
-        const authAdapter = new AuthAdapter({
-          privateKeyProvider,
-          adapterSettings: {
-            // originData: originData,
-          },
-        });
-
-        adapters.forEach((adapter: IAdapter<unknown>) => {
-          web3auth.configureAdapter(adapter);
-        });
-        web3auth.configureAdapter(authAdapter);
-
-        await web3auth.initModal();
-        setWeb3auth(web3auth);
-
-        if (web3auth.connected) {
-          setProvider(web3auth.provider);
-          setIsAuthenticated(true);
-          const userInfo = await web3auth.getUserInfo();
-          setUser(userInfo);
-        }
-      } catch (error: any) {
-        console.error("Web3Auth initialization error:", error);
-        setError(error.message || "Failed to initialize Web3Auth");
-        setIsAuthenticated(false);
-        setUser(null);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    init();
-  }, []);
-
-  const login = async () => {
-    if (!web3auth) {
+  const login = useCallback(async () => {
+    if (!core?.web3auth || !coreLogin) {
       setError("Web3Auth not initialized yet");
       return;
     }
-
     try {
       setError(null);
-      const web3authProvider = await web3auth.connect();
-      setProvider(web3authProvider);
-      setIsAuthenticated(true);
-      const userInfo = await web3auth.getUserInfo();
-      setUser(userInfo);
-    } catch (error: any) {
-      console.error("Login error:", error);
-      setError(error.message || "Failed to login");
+      await coreLogin();
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(getErrorMessage(err, "Failed to login"));
     }
-  };
+  }, [core?.web3auth, coreLogin]);
 
-  const logout = async () => {
-    if (!web3auth) {
+  const logout = useCallback(async () => {
+    if (!core?.web3auth || !coreLogout) {
       setError("Web3Auth not initialized yet");
       return;
     }
-
     try {
       setError(null);
-      localStorage.clear();
-      await web3auth.logout();
-      setProvider(null);
-      setIsAuthenticated(false);
-      setUser(null);
-    } catch (error: any) {
-      console.error("Logout error:", error);
-      setError(error.message || "Failed to logout");
+      await coreLogout();
+    } catch (err) {
+      console.error("Logout error:", err);
+      setError(getErrorMessage(err, "Failed to logout"));
     }
-  };
+  }, [core?.web3auth, coreLogout]);
+
+  const value = useMemo<Web3AuthContextType | null>(
+    () => (core ? { ...core, login, logout, error } : null),
+    [core, login, logout, error]
+  );
 
   return (
-    <Web3AuthContext.Provider
-      value={{
-        web3auth,
-        provider,
-        isLoading,
-        isAuthenticated,
-        user,
-        login,
-        logout,
-        error,
-      }}
-    >
+    <Web3AuthContext.Provider value={value}>
       {children}
     </Web3AuthContext.Provider>
   );
 };
 
-// Create a new hook to consume the error state
+export const Web3AuthProvider = ({
+  children,
+}: {
+  children: React.ReactNode;
+}) => (
+  <CoreWeb3AuthProvider
+    buildOptions={buildOptions}
+    // The app uses a HashRouter; a reload to the root lands on the home page.
+    logoutRedirectUrl="/"
+    // Match the previous logout, which cleared all of localStorage.
+    preserveOnLogout={[]}
+  >
+    <Web3AuthErrorLayer>{children}</Web3AuthErrorLayer>
+  </CoreWeb3AuthProvider>
+);
+
+// Hook to consume the error state
 export const useWeb3AuthError = () => {
   const context = useWeb3Auth();
   if (!context) {

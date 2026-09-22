@@ -1,6 +1,5 @@
 import { NETWORK_SERVER_NAMES } from "@/shared/utils/networks";
-import { Types } from "@filedgr/filedgr-template-sdk";
-import { IProvider } from "@web3auth/base";
+import type { IProvider } from "@web3auth/modal";
 export interface JSONNft {
   vault: Vault;
   data: Data;
@@ -83,7 +82,17 @@ export interface GlobalState {
   };
   isAuthModalOpen: boolean;
   isPurchaseModalOpen: boolean;
-  attachmentInfo: Types.GetDataAttachmentResponse | null;
+  attachmentInfo: AttachmentInfo | null;
+}
+
+/**
+ * The subset of a data attachment the UI reads (the "view attachment tx"
+ * action). Previously typed via the template SDK's GetDataAttachmentResponse.
+ */
+export interface AttachmentInfo {
+  id?: string;
+  tx_hash?: string | null;
+  [key: string]: unknown;
 }
 
 export interface UserWeb3Model {
