@@ -1,0 +1,17 @@
+# Netlify build settings. The @filedgr/web-core dependency is served from
+# GitHub Packages: set NODE_AUTH_TOKEN (a token with read:packages) in the
+# Netlify site's environment variables so npm can authenticate via .npmrc.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # @filedgr/web-core declares every optional viewer as a peer dependency;
+  # install without auto-installing them, as CI does.
+  NPM_FLAGS = "--legacy-peer-deps"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
