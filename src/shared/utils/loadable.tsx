@@ -11,7 +11,7 @@ export const lazyLoad = <
 >(
   importFunc: () => T,
   selectorFunc?: (s: Unpromisify<T>) => U,
-  opts: Opts = { fallback: null },
+  opts: Opts = { fallback: null }
 ) => {
   let lazyFactory: () => Promise<{ default: U }> = importFunc;
 

@@ -23,3 +23,18 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build artifacts
+*.tsbuildinfo
+coverage
+
+# Local env files
+.env
+.env.*
+!.env.example
+
+# Netlify
+.netlify
+
+# Archives
+*.zip

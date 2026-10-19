@@ -116,8 +116,7 @@ export const Footer = () => {
           {/* Copyright */}
           <div className="footer-bottom">
             <p className="footer-copyright">
-              © {new Date().getFullYear()} Following Harry. All rights
-              reserved.
+              © {new Date().getFullYear()} Following Harry. All rights reserved.
             </p>
           </div>
         </div>
