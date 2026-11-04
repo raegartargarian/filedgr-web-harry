@@ -69,6 +69,15 @@
     "js-cookie": "^3.0.8",
     "uuid": "^11.1.1",
     "esbuild": "^0.28.1",
-    "postcss-selector-parser": "^7.1.6"
+    "postcss-selector-parser": "^7.1.6",
+    "@eslint/config-array": {
+      "minimatch": "^11.0.1"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.1"
+    },
+    "eslint": {
+      "minimatch": "^11.0.1"
+    }
   }
 }
