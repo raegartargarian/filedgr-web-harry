@@ -1,8 +1,9 @@
-// Web3Auth (v10) SDK options for this template, resolved from the environment
+// Web3Auth SDK options for this template, resolved from the environment
 // declared in `src/json/ledger.json`. Consumed by the @filedgr/web-core/auth
 // provider through its `buildOptions` prop.
 import JSONFile from "@/json/ledger.json";
 import { getClientIdForEnv } from "@/shared/utils/envHelper";
+import { FILEDGR_MODAL_CONFIG } from "@filedgr/web-core/auth";
 import {
   CHAIN_NAMESPACES,
   WEB3AUTH_NETWORK,
@@ -39,5 +40,7 @@ export const buildWeb3AuthOptions = (
       : WEB3AUTH_NETWORK.SAPPHIRE_DEVNET,
     chains: [chainConfig],
     defaultChainId: chainConfig.chainId,
+    // Google + Email, shared with the other Filedgr apps.
+    modalConfig: FILEDGR_MODAL_CONFIG,
   };
 };

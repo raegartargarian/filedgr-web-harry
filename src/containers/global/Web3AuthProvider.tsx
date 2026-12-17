@@ -1,6 +1,6 @@
 // src/containers/global/Web3AuthProvider.tsx
 //
-// The Web3Auth (v10) session lifecycle — init, async rehydration on refresh,
+// The Web3Auth session lifecycle — init, async rehydration on refresh,
 // user normalization, login/logout — lives in @filedgr/web-core/auth. This file
 // keeps the core provider wiring (the env/chain configuration comes from
 // ./web3authOptions via `buildOptions`) and a thin layer that surfaces login/logout
@@ -28,6 +28,9 @@ const getErrorMessage = (error: unknown, fallback: string) =>
 
 // Stable reference: the core provider lists `buildOptions` in its init deps.
 const buildOptions = () => buildWeb3AuthOptions();
+
+// The app uses a HashRouter, so the route to come back to is the hash.
+const getHashRoute = () => window.location.hash.slice(1) || "/";
 
 const Web3AuthContext = createContext<Web3AuthContextType | null>(null);
 
@@ -90,6 +93,10 @@ export const Web3AuthProvider = ({
 }) => (
   <CoreWeb3AuthProvider
     buildOptions={buildOptions}
+    // Sign-in navigates this tab instead of opening a popup, as in every
+    // Filedgr app. <PostLoginRedirect> returns to the route afterwards.
+    loginMode="redirect"
+    getReturnPath={getHashRoute}
     // The app uses a HashRouter; a reload to the root lands on the home page.
     logoutRedirectUrl="/"
     // Match the previous logout, which cleared all of localStorage.
