@@ -1,3 +1,4 @@
+import { FILEDGR_MODAL_CONFIG } from "@filedgr/web-core/auth";
 import { CHAIN_NAMESPACES, WEB3AUTH_NETWORK } from "@web3auth/modal";
 import { describe, expect, it } from "vitest";
 import { getClientIdForEnv } from "@/shared/utils/envHelper";
@@ -32,6 +33,12 @@ describe("buildWeb3AuthOptions", () => {
       });
     }
   );
+
+  it("uses the shared Filedgr sign-in modal", () => {
+    expect(buildWeb3AuthOptions("TESTNET").modalConfig).toBe(
+      FILEDGR_MODAL_CONFIG
+    );
+  });
 
   it("defaults to the environment declared in ledger.json", () => {
     // src/json/ledger.json ships with env TESTNET.

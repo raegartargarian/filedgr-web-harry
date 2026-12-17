@@ -6,6 +6,7 @@ import AuthModal from "./shared/components/AuthModal";
 import PageLayout from "./shared/components/PageLayOut";
 import ScrollToTop from "./shared/components/ScrollToTop";
 import { appRoutes } from "./shared/constants/routes";
+import { PostLoginRedirect } from "./shared/session/PostLoginRedirect";
 
 function App() {
   useEffect(() => {
@@ -15,6 +16,7 @@ function App() {
 
   return (
     <HashRouter>
+      <PostLoginRedirect />
       <AuthModal />
       <ScrollToTop />
 
